@@ -1,1 +1,248 @@
 
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WILDSHROUD - Survive the Unknown</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101b16;color:white;font-family:Arial;text-align:center}
+h1{letter-spacing:5px;margin:18px 0 4px}
+.subtitle{color:#a9c49b}
+#stats{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:10px}
+.stat{background:#263b2d;padding:10px;border-radius:9px}
+canvas{width:96%;max-width:800px;background:#315b32;border:3px solid #718b54;border-radius:10px;touch-action:none}
+button{background:#496f3d;color:white;border:0;border-radius:9px;padding:12px;margin:4px;font-size:15px}
+#message{min-height:25px;color:#d9e9a5}
+#controls{max-width:350px;margin:auto}
+</style>
+</head>
+<body>
+<h1>WILDSHROUD</h1>
+<p class="subtitle">SURVIVE THE UNKNOWN</p>
+
+<div id="stats">
+<div class="stat">❤️ Health: <span id="health">100</span></div>
+<div class="stat">🍗 Hunger: <span id="hunger">100</span></div>
+<div class="stat">💧 Thirst: <span id="thirst">100</span></div>
+<div class="stat">🪵 Wood: <span id="wood">0</span></div>
+<div class="stat">🫐 Berries: <span id="berries">0</span></div>
+</div>
+
+<canvas id="game" width="800" height="500"></canvas>
+<div id="message">Explore the forest and survive!</div>
+
+<div id="controls">
+<div><button data-key="up">⬆️</button></div>
+<div>
+<button data-key="left">⬅️</button>
+<button data-key="down">⬇️</button>
+<button data-key="right">➡️</button>
+</div>
+<button onclick="collect()">Collect</button>
+<button onclick="eat()">Eat berries</button>
+<button onclick="build()">Build shelter (5 wood)</button>
+<button onclick="drink()">Drink water</button>
+</div>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+let player={x:400,y:250};
+let health=100,hunger=100,thirst=100;
+let wood=0,berries=0,shelter=false;
+let keys={};
+
+let trees=[
+{x:80,y:90},{x:190,y:130},{x:650,y:90},
+{x:700,y:320},{x:120,y:390},{x:500,y:400},
+{x:350,y:80},{x:730,y:180}
+];
+
+let bushes=[
+{x:270,y:80},{x:580,y:190},
+{x:250,y:350},{x:450,y:300}
+];
+
+let rocks=[
+{x:420,y:120},{x:80,y:250},{x:550,y:390}
+];
+
+function draw(){
+ctx.fillStyle="#315b32";
+ctx.fillRect(0,0,800,500);
+
+// Forest ground
+for(let i=0;i<200;i++){
+let x=(i*97)%800,y=(i*137)%500;
+ctx.fillStyle="#37643a";
+ctx.fillRect(x,y,3,3);
+}
+
+// Lake
+ctx.fillStyle="#287e9d";
+ctx.beginPath();
+ctx.ellipse(400,465,110,35,0,0,Math.PI*2);
+ctx.fill();
+
+// Trees
+trees.forEach(t=>{
+ctx.fillStyle="#67452b";
+ctx.fillRect(t.x-7,t.y,14,25);
+ctx.fillStyle="#164b27";
+ctx.beginPath();
+ctx.arc(t.x,t.y,24,0,Math.PI*2);
+ctx.fill();
+});
+
+// Berry bushes
+bushes.forEach(b=>{
+ctx.fillStyle="#286b36";
+ctx.beginPath();
+ctx.arc(b.x,b.y,17,0,Math.PI*2);
+ctx.fill();
+ctx.fillStyle="#d34b60";
+ctx.beginPath();
+ctx.arc(b.x-6,b.y-4,4,0,Math.PI*2);
+ctx.arc(b.x+7,b.y+5,4,0,Math.PI*2);
+ctx.fill();
+});
+
+// Rocks
+rocks.forEach(r=>{
+ctx.fillStyle="#999e99";
+ctx.beginPath();
+ctx.arc(r.x,r.y,13,0,Math.PI*2);
+ctx.fill();
+});
+
+// Shelter
+if(shelter){
+ctx.fillStyle="#91663a";
+ctx.fillRect(480,250,65,45);
+ctx.fillStyle="#573b25";
+ctx.beginPath();
+ctx.moveTo(470,250);
+ctx.lineTo(512,210);
+ctx.lineTo(555,250);
+ctx.fill();
+}
+
+// Player
+ctx.fillStyle="#f1c18b";
+ctx.beginPath();
+ctx.arc(player.x,player.y,11,0,Math.PI*2);
+ctx.fill();
+ctx.fillStyle="#253d91";
+ctx.fillRect(player.x-9,player.y+7,18,12);
+}
+
+function update(){
+if(keys.up||keys.ArrowUp)player.y-=3;
+if(keys.down||keys.ArrowDown)player.y+=3;
+if(keys.left||keys.ArrowLeft)player.x-=3;
+if(keys.right||keys.ArrowRight)player.x+=3;
+
+player.x=Math.max(12,Math.min(788,player.x));
+player.y=Math.max(12,Math.min(488,player.y));
+
+draw();
+requestAnimationFrame(update);
+}
+
+document.addEventListener("keydown",e=>keys[e.key]=true);
+document.addEventListener("keyup",e=>keys[e.key]=false);
+
+document.querySelectorAll("[data-key]").forEach(button=>{
+let k=button.dataset.key;
+button.addEventListener("pointerdown",e=>{
+e.preventDefault();keys[k]=true;
+});
+["pointerup","pointerleave","pointercancel"].forEach(event=>{
+button.addEventListener(event,()=>keys[k]=false);
+});
+});
+
+function nearby(list){
+return list.find(o=>Math.hypot(o.x-player.x,o.y-player.y)<45);
+}
+
+function collect(){
+let t=nearby(trees);
+let b=nearby(bushes);
+let r=nearby(rocks);
+
+if(t){
+trees.splice(trees.indexOf(t),1);
+wood+=2;
+message("You collected 2 wood!");
+}else if(b){
+bushes.splice(bushes.indexOf(b),1);
+berries+=2;
+message("You collected berries!");
+}else if(r){
+rocks.splice(rocks.indexOf(r),1);
+message("You found a stone!");
+}else{
+message("Move closer to an object.");
+}
+stats();
+}
+
+function eat(){
+if(berries>0){
+berries--;
+hunger=Math.min(100,hunger+25);
+message("You ate berries!");
+}else message("No berries available.");
+stats();
+}
+
+function build(){
+if(wood>=5&&!shelter){
+wood-=5;
+shelter=true;
+message("Shelter built!");
+}else if(shelter){
+message("You already have a shelter.");
+}else message("You need 5 wood.");
+stats();
+draw();
+}
+
+function drink(){
+if(Math.hypot(player.x-400,player.y-465)<70){
+thirst=100;
+message("You drank water!");
+}else message("Go to the lake.");
+stats();
+}
+
+function message(text){
+document.getElementById("message").textContent=text;
+}
+
+function stats(){
+document.getElementById("health").textContent=health;
+document.getElementById("hunger").textContent=hunger;
+document.getElementById("thirst").textContent=thirst;
+document.getElementById("wood").textContent=wood;
+document.getElementById("berries").textContent=berries;
+}
+
+setInterval(()=>{
+hunger=Math.max(0,hunger-1);
+thirst=Math.max(0,thirst-2);
+if(hunger===0||thirst===0)health=Math.max(0,health-1);
+if(health===0)message("Game over! Reload to restart.");
+stats();
+},3000);
+
+draw();
+update();
+</script>
+</body>
+</html>
